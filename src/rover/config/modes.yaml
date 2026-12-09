@@ -1,0 +1,40 @@
+# Master launch mode defaults and descriptions for `rover.launch.py` and `modes`.
+# Edit `default` (true/false/"") or `description` here — both `modes` and
+# `ros2 launch rover rover.launch.py` read directly from this file.
+modes:
+  use_sim_time:
+    default: false
+    description: "Sync all nodes to Gazebo /clock instead of wall clock"
+  use_description:
+    default: true
+    description: "Publish 3D rover URDF and fixed sensor TF frames"
+  use_motors:
+    default: true
+    description: "Drive 4x DDSM115 wheels and publish wheel /odom"
+  mock_hardware:
+    default: false
+    description: "Simulate wheels offline without the DDSM HAT attached"
+  use_lidar:
+    default: true
+    description: "Start YDLIDAR G4 2D laser scan (/scan)"
+  use_imu:
+    default: true
+    description: "Start BNO086 9-DOF IMU (/imu/data)"
+  use_camera:
+    default: true
+    description: "Start OBSBOT Meet 2 / UVC camera (/camera/image_raw)"
+  use_ekf:
+    default: true
+    description: "Fuse wheels + IMU (+ RF2O) into /odometry/filtered"
+  use_rf2o:
+    default: true
+    description: "Include LiDAR scan-matching odometry (/odom_rf2o) in EKF"
+  use_slam:
+    default: true
+    description: "Build 2D floorplan map (/map) via slam_toolbox"
+  use_nav:
+    default: true
+    description: "Run Nav2 autonomous path planning and obstacle avoidance"
+  map:
+    default: ""
+    description: "Load a saved map YAML path for Nav2 instead of live SLAM"

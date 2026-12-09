@@ -1,0 +1,36 @@
+# YDLIDAR G4 parameters for ydlidar_ros2_driver_node
+# Verify persistent symlink /dev/ydlidar after running ydlidar_ros2_driver/startup/initenv.sh
+# (or temporarily use /dev/ttyUSB0 if udev rules have not been applied yet).
+/**:
+  ros__parameters:
+    port: "/dev/ydlidar"
+    # Must match lidar_link in src/rover_description/urdf/rover_base.xacro
+    frame_id: "lidar_link"
+    ignore_array: ""
+
+    # YDLIDAR G4 serial & hardware type settings
+    baudrate: 230400
+    lidar_type: 1              # 1 = TYPE_TRIANGLE (YDLIDAR G4)
+    device_type: 0             # 0 = YDLIDAR_TYPE_SERIAL
+    isSingleChannel: false
+    intensity: false
+    intensity_bit: 0
+    sample_rate: 9             # 9 kHz standard for YDLIDAR G4
+    abnormal_check_count: 4
+
+    # Scan behavior & orientation
+    fixed_resolution: true
+    reversion: false           # Set true if mounting orientation is 180 deg reversed
+    inverted: false
+    auto_reconnect: true
+    support_motor_dtr: false
+
+    # Field of view (degrees) and range limits (meters)
+    angle_min: -180.0
+    angle_max: 180.0
+    range_min: 0.12
+    range_max: 16.0
+    frequency: 10.0            # Scan frequency (Hz, typical range 5.0 - 12.0)
+
+    invalid_range_is_inf: false
+    debug: false

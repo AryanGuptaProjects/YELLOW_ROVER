@@ -1,0 +1,186 @@
+================================================================================
+YELLOW_ROVER — ON-HARDWARE SETUP CHECKLIST (WHEN ROVER ARRIVES)
+Target OS: Ubuntu 24.04 LTS (Noble Numbat) | ROS 2 Jazzy Jalisco
+Compute: Raspberry Pi 5 + Waveshare DDSM Driver HAT (A) (40-pin GPIO)
+================================================================================
+
+[STEP 1] FLASH FACTORY DEFAULT FIRMWARE ON DDSM DRIVER HAT (A)
+--------------------------------------------------------------------------------
+Status: [x] Done (already flashed by user)
+  - Make sure the HAT's physical UART control switch is set to the "ESP32"
+    position so the Raspberry Pi 5 communicates through the onboard ESP32
+    JSON-to-DDSM bridge.
+  - Note: Confirm in the ESP32 web UI (Wi-Fi AP "ESP32-AP", pass "12345678",
+    URL http://192.168.4.1) or serial console that the motor model is set
+    for DDSM115.
+
+
+[STEP 2] ASSIGN UNIQUE IDs TO ALL 4 DDSM115 HUB MOTORS (DO THIS FIRST!)
+--------------------------------------------------------------------------------
+WARNING: Factory motors all ship with ID = 1. Connect ONLY ONE MOTOR AT A TIME!
+If multiple motors are connected, the ID command overwrites ALL of them.
+
+You can send these commands via the HAT Wi-Fi web UI (http://192.168.4.1) OR
+over serial (115200 baud, newline-terminated JSON):
+
+  1. Connect ONLY the Front-Left (FL) motor -> power on HAT.
+     - Optional: Check current ID:
+         {"T":10031}
+     - Set ID to 1:
+         {"T":10011,"id":1}
+     - Label the motor/cable "ID 1 (FL)" and unplug it.
+
+  2. Connect ONLY the Front-Right (FR) motor.
+     - Set ID to 2:
+         {"T":10011,"id":2}
+     - Label the motor/cable "ID 2 (FR)" and unplug it.
+
+  3. Connect ONLY the Rear-Left (RL) motor.
+     - Set ID to 3:
+         {"T":10011,"id":3}
+     - Label the motor/cable "ID 3 (RL)" and unplug it.
+
+  4. Connect ONLY the Rear-Right (RR) motor.
+     - Set ID to 4:
+         {"T":10011,"id":4}
+     - Label the motor/cable "ID 4 (RR)" and unplug it.
+
+  5. Reconnect all 4 motors to the HAT.
+     - Verify each motor responds individually and is in speed loop mode (mode 2):
+         {"T":10012,"id":1,"mode":2}
+         {"T":10012,"id":2,"mode":2}
+         {"T":10012,"id":3,"mode":2}
+         {"T":10012,"id":4,"mode":2}
+       Query feedback from each motor:
+         {"T":10032,"id":1}
+         {"T":10032,"id":2}
+         {"T":10032,"id":3}
+         {"T":10032,"id":4}
+
+  6. Quick safety spin test (wheels lifted off the ground!):
+     - Send low speed (10 RPM) to Motor 1, then stop:
+         {"T":10010,"id":1,"cmd":10,"act":3}
+         {"T":10010,"id":1,"cmd":0,"act":3}
+     - Note which direction (positive vs negative RPM) moves each side
+       FORWARD on the chassis:
+         FL (ID 1) forward sign: [ +1 / -1 ] -> _____
+         FR (ID 2) forward sign: [ +1 / -1 ] -> _____
+         RL (ID 3) forward sign: [ +1 / -1 ] -> _____
+         RR (ID 4) forward sign: [ +1 / -1 ] -> _____
+
+
+[STEP 3] MOUNT DDSM DRIVER HAT (A) ON RASPBERRY PI 5 (40-PIN GPIO)
+--------------------------------------------------------------------------------
+  1. Power off both the Raspberry Pi 5 and the HAT before mating the 40-pin
+     GPIO header.
+  2. Double-check pin alignment so the HAT sits squarely on all 40 pins.
+  3. Power the HAT with your motor battery/supply (check DDSM115 voltage specs).
+  4. Verify HAT UART switch is still on "ESP32".
+  5. Note: If powering the Pi 5 from the HAT's 5V regulator, later check for
+     undervoltage throttling once LiDAR + camera are connected:
+       vcgencmd get_throttled
+
+
+[STEP 4] ENABLE RASPBERRY PI 5 GPIO UART & I2C ON UBUNTU 24.04
+--------------------------------------------------------------------------------
+On Raspberry Pi 5 Ubuntu 24.04, GPIO 14/15 (pins 8 & 10) UART0 is disabled by
+default and needs to be enabled in /boot/firmware/config.txt.
+
+  1. Edit /boot/firmware/config.txt:
+       sudo nano /boot/firmware/config.txt
+     Add under [all]:
+       dtoverlay=uart0-pi5
+       dtparam=i2c_arm=on
+
+  2. Check /boot/firmware/cmdline.txt:
+       sudo nano /boot/firmware/cmdline.txt
+     Make sure there is NO "console=serial0,115200" or "console=ttyAMA0,115200".
+     (If present, remove only that console=... entry so the kernel doesn't
+     hijack the UART.)
+
+  3. Disable serial getty service on ttyAMA0 (if active):
+       sudo systemctl stop serial-getty@ttyAMA0.service
+       sudo systemctl disable serial-getty@ttyAMA0.service
+       sudo systemctl mask serial-getty@ttyAMA0.service
+
+  4. Add your Linux user to serial and I2C groups:
+       sudo usermod -aG dialout,tty,i2c $USER
+
+  5. Reboot the Raspberry Pi 5:
+       sudo reboot
+
+  6. After reboot, verify /dev/ttyAMA0 and /dev/i2c-1 exist:
+       ls -l /dev/ttyAMA0 /dev/i2c-1
+
+
+[STEP 5] INSTALL REQUIRED SYSTEM & ROS 2 LIBRARIES (SEE libraries.md)
+--------------------------------------------------------------------------------
+  1. Install ROS 2 Jazzy (ros-jazzy-ros-base on rover or ros-jazzy-desktop),
+     ros-dev-tools, python3-colcon-common-extensions, and python3-rosdep
+     (follow Sections 2 & 3 of libraries.md).
+  2. Install motor/sensor system prerequisites:
+       sudo apt update
+       sudo apt install -y python3-serial minicom i2c-tools v4l-utils \
+         cmake build-essential git
+  3. Install camera ROS 2 packages:
+       sudo apt install -y ros-jazzy-v4l2-camera \
+         ros-jazzy-image-transport ros-jazzy-image-transport-plugins
+
+
+[STEP 6] VERIFY PI 5 <-> DDSM DRIVER HAT (A) SERIAL LINK OVER GPIO UART
+--------------------------------------------------------------------------------
+Run a quick Python test on the Pi 5 (with wheels off the ground) to confirm
+/dev/ttyAMA0 receives JSON feedback from the HAT at 115200 baud:
+
+  python3 -c '
+  import serial, json, time
+  ser = serial.Serial("/dev/ttyAMA0", 115200, timeout=1)
+  ser.write((json.dumps({"T":10032,"id":1}) + "\n").encode())
+  time.sleep(0.2)
+  print("Reply:", ser.readline().decode(errors="ignore").strip())
+  ser.close()
+  '
+
+Expected: A JSON feedback string from motor ID 1 (speed, current, temp, etc.).
+(Alternative: open `minicom -b 115200 -o -D /dev/ttyAMA0` and paste `{"T":10032,"id":1}`.)
+
+
+[STEP 7] MEASURE & RECORD ROVER DIMENSIONS FOR motor_control & URDF
+--------------------------------------------------------------------------------
+Measure these exact values on the physical rover and save them here (and share
+them so we can configure motor_control + URDF):
+
+  1. Wheel outer diameter (including tire/rubber sleeve, in meters):
+       wheel_diameter = _________ m  (radius = diameter / 2 = _________ m)
+  2. Track width (center-to-center distance between left & right wheels):
+       track_width    = _________ m
+  3. Wheelbase (center-to-center distance between front & rear axles):
+       wheelbase      = _________ m
+  4. Confirmed Motor IDs (configured in motor_control.yaml):
+       FL = 1 , FR = 2 , RL = 3 , RR = 4
+  5. Confirmed Forward Spin Signs (+1 or -1):
+       FL = ____ , FR = ____ , RL = ____ , RR = ____
+  6. Desired max RPM limit for testing (DDSM115 rated is 115 RPM):
+       max_rpm        = _________ RPM
+
+
+[STEP 8] VERIFY REMAINING HARDWARE ON THE PI 5 (FOR UPCOMING STEPS)
+--------------------------------------------------------------------------------
+  1. BNO086 IMU (wired to I2C pins SDA=GPIO2, SCL=GPIO3, 3.3V, GND):
+       i2cdetect -y 1
+     Expected: device detected at 0x4a or 0x4b.
+
+  2. 2D YDLIDAR G4 (USB):
+       ls -l /dev/ttyUSB*
+     Build YDLidar-SDK + ydlidar_ros2_driver and run startup/initenv.sh for
+     persistent /dev/ydlidar udev rule (see libraries.md Section 4.2).
+
+  3. OBSBOT Meet 2 Camera (USB):
+       v4l2-ctl --list-devices
+     Note the primary video node (e.g., /dev/video0) and supported formats:
+       v4l2-ctl -d /dev/video0 --list-formats-ext
+
+================================================================================
+Once Steps 1–7 are verified, share your measurements from Step 7 and we will
+build & test the `motor_control` ROS 2 package!
+================================================================================

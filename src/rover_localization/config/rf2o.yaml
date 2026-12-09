@@ -1,0 +1,11 @@
+# RF2O 2D LiDAR scan-matching odometry parameters (rf2o_laser_odometry)
+# NOTE: publish_tf MUST stay false here because EKF publishes odom -> base_footprint.
+/**:
+  ros__parameters:
+    laser_scan_topic: "/scan"
+    odom_topic: "/odom_rf2o"
+    odom_frame_id: "odom"
+    base_frame_id: "base_footprint"
+    publish_tf: false
+    freq: 10.0
+    init_pose_from_topic: ""

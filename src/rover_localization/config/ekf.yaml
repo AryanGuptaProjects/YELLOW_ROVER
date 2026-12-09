@@ -1,0 +1,65 @@
+# Extended Kalman Filter (EKF) configuration for robot_localization::ekf_node
+# Fuses:
+#   - odom0: /odom (wheel odometry from motor_control)
+#   - odom1: /odom_rf2o (2D LiDAR scan-matching odometry from rf2o_laser_odometry, optional)
+#   - imu0:  /imu/data (BNO086 9-DOF IMU from imu_control or Gazebo)
+#
+# NOTE: When EKF runs with publish_tf: true, launch motor_control with
+# publish_odom_tf:=false so only EKF publishes odom -> base_footprint.
+/**:
+  ros__parameters:
+    frequency: 30.0
+    sensor_timeout: 0.2
+    two_d_mode: true
+
+    # REP-105 frames (must match rover_base.xacro & motor_control.yaml)
+    map_frame: "map"
+    odom_frame: "odom"
+    base_link_frame: "base_footprint"
+    world_frame: "odom"
+
+    publish_tf: true
+    publish_acceleration: false
+
+    # State vector order (15 values):
+    # [X, Y, Z, roll, pitch, yaw, VX, VY, VZ, V_roll, V_pitch, V_yaw, AX, AY, AZ]
+
+    # --- Sensor 0: Wheel Odometry (/odom from motor_control) ---
+    # Fuse only linear forward speed (VX); skip wheel yaw/pose because 4WD
+    # skid-steer wheels slip during turns (IMU + RF2O handle rotation cleanly).
+    odom0: "/odom"
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  false, false,
+                   false, false, false,
+                   false, false, false]
+    odom0_differential: false
+    odom0_relative: false
+    odom0_queue_size: 10
+
+    # --- Sensor 1: RF2O 2D LiDAR Odometry (/odom_rf2o from rf2o_laser_odometry) ---
+    # Provides slip-free planar velocity corrections (VX, VY, V_yaw) indoors.
+    # Safely ignored by EKF when RF2O is disabled (use_rf2o:=false).
+    odom1: "/odom_rf2o"
+    odom1_config: [false, false, false,
+                   false, false, false,
+                   true,  true,  false,
+                   false, false, true,
+                   false, false, false]
+    odom1_differential: false
+    odom1_relative: false
+    odom1_queue_size: 10
+
+    # --- Sensor 2: BNO086 9-DOF IMU (/imu/data) ---
+    # Fuse relative yaw and yaw rate (V_yaw). Horizontal accelerations (AX, AY)
+    # are left false to prevent chassis vibrations from drifting XY velocity.
+    imu0: "/imu/data"
+    imu0_config: [false, false, false,
+                  false, false, true,
+                  false, false, false,
+                  false, false, true,
+                  false, false, false]
+    imu0_differential: false
+    imu0_relative: true
+    imu0_queue_size: 10
+    imu0_remove_gravitational_acceleration: true

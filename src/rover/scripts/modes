@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Print all launch modes, current defaults, and one-line use cases from config/modes.yaml."""
+
+from pathlib import Path
+import sys
+import yaml
+
+
+def _find_modes_yaml() -> Path:
+    try:
+        from ament_index_python.packages import get_package_share_directory
+
+        candidate = Path(get_package_share_directory('rover')) / 'config' / 'modes.yaml'
+        if candidate.is_file():
+            return candidate
+    except Exception:
+        pass
+
+    local_candidate = Path(__file__).resolve().parent.parent / 'config' / 'modes.yaml'
+    if local_candidate.is_file():
+        return local_candidate
+
+    raise FileNotFoundError('Could not locate rover/config/modes.yaml')
+
+
+def _format_default(value) -> str:
+    if isinstance(value, bool):
+        return 'true' if value else 'false'
+    if value is None or value == '':
+        return '""'
+    return str(value)
+
+
+def main() -> int:
+    try:
+        modes_path = _find_modes_yaml()
+        with modes_path.open('r', encoding='utf-8') as f:
+            data = yaml.safe_load(f) or {}
+        modes = data.get('modes', {})
+    except Exception as exc:
+        print(f'Error reading modes.yaml: {exc}', file=sys.stderr)
+        return 1
+
+    rows = [
+        (
+            str(name),
+            _format_default(entry.get('default', '')),
+            str(entry.get('description', '')),
+        )
+        for name, entry in modes.items()
+    ]
+
+    name_w = max(len('FLAG'), *(len(r[0]) for r in rows)) + 2
+    def_w = max(len('DEFAULT'), *(len(r[1]) for r in rows)) + 3
+    line_len = 92
+
+    print('YELLOW_ROVER — Master Launch Modes (config/modes.yaml)')
+    print('-' * line_len)
+    print(f'{"FLAG":<{name_w}}{"DEFAULT":<{def_w}}IF TRUE / USE CASE')
+    print('-' * line_len)
+    for name, default_val, desc in rows:
+        print(f'{name:<{name_w}}{default_val:<{def_w}}{desc}')
+    print('-' * line_len)
+    print('Edit defaults/descriptions in: src/rover/config/modes.yaml')
+    print('Run:     ros2 launch rover rover.launch.py <flag>:=false ...')
+    print('Example: ros2 launch rover rover.launch.py use_camera:=false use_slam:=false')
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

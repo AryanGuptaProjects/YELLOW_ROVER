@@ -1,0 +1,23 @@
+# Parameters for v4l2_camera_node (works for both laptop UVC webcams and OBSBOT Meet 2)
+# Verify available devices and formats with:
+#   v4l2-ctl --list-devices
+#   v4l2-ctl -d /dev/video0 --list-formats-ext
+/**:
+  ros__parameters:
+    # V4L2 device node (check with v4l2-ctl --list-devices)
+    video_device: "/dev/video0"
+
+    # Must match the optical frame in src/rover_description/urdf/rover_base.xacro
+    camera_frame_id: "camera_optical_frame"
+
+    # Image resolution [width, height] and format
+    # 640x480 YUYV @ 30fps works out-of-the-box on both laptop webcams and OBSBOT Meet 2.
+    # On OBSBOT Meet 2, you can raise to [1280, 720] or [1920, 1080] (e.g., pixel_format: "MJPG").
+    image_size: [640, 480]
+    pixel_format: "YUYV"
+    output_encoding: "rgb8"
+    time_per_frame: [1, 30]
+
+    # Calibration YAML URL (e.g., "package://camera_control/config/calibration.yaml")
+    # Leave empty until camera calibration is performed.
+    camera_info_url: ""

@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="rover">
+
+    <xacro:arg name="rover_ns" default="" />
+    <xacro:arg name="use_gazebo" default="false" />
+    <xacro:arg name="use_ros2_control" default="false" />
+
+    <xacro:property name="ns" value="$(arg rover_ns)" />
+    <xacro:property name="topic_prefix" value="${'/' + ns if ns else ''}" />
+    <xacro:property name="frame_prefix" value="${ns + '/' if ns else ''}" />
+
+    <xacro:include filename="Properties.xacro" />
+    <xacro:include filename="rover_base.xacro" />
+
+    <xacro:if value="$(arg use_ros2_control)">
+        <xacro:include filename="mobile_base.ros2_control.xacro" />
+    </xacro:if>
+
+    <xacro:if value="$(arg use_gazebo)">
+        <xacro:include filename="gazebo_control.xacro" />
+    </xacro:if>
+
+</robot>
