@@ -38,6 +38,61 @@ YELLOW_ROVER/
 | **IMU** | BNO086 9-DOF IMU | I2C (`/dev/i2c-1`, addr `0x4A`/`0x4B`) or SPI/UART | Publishes `/imu/data` (`sensor_msgs/msg/Imu`) |
 | **Camera** | OBSBOT Meet 2 | USB UVC (`/dev/video*`) | Publishes `/image_raw` & `/camera_info` |
 
+### Wheel Tread Direction (DDSM115 V-Grip Placement)
+- **Electrically:** All 4 DDSM115 hub motors are identical; any motor can take any ID (`1–4`).
+- **Mechanically (directional V-tread tires):**
+  - Viewed from the **top** looking down onto the tire, the tip of the **`^` (V-chevron)** must point **forward** (toward the front of the rover); viewed straight from the **front**, the `V` points **down** toward the floor so dust/debris is pushed outward rather than trapped under the center.
+  - If you have two mirrored tread types (2 Left-hand + 2 Right-hand grips), pair the two matching **Left** tires on **Front-Left (`ID 1`) & Rear-Left (`ID 3`)** and the two matching **Right** tires on **Front-Right (`ID 2`) & Rear-Right (`ID 4`)** so all 4 chevron tips point forward uniformly.
+
+---
+
+## Connections
+
+Detailed physical wiring and interface mapping for every component on the Yellow Rover:
+
+### 1. Power & Compute (`Raspberry Pi 5` ↔ `Waveshare DDSM Driver HAT (A)`)
+- **Power Input to HAT:** Connect the main rover battery/DC supply (**12V–24V DC** for DDSM115; HAT accepts `9V–28V DC`) to the HAT's **XT60** or **DC5525** power jack.
+- **40-Pin GPIO Connection:** Mount the **DDSM Driver HAT (A)** squarely onto the **Raspberry Pi 5 40-pin GPIO header** (recommend using a **40-pin stacking/pass-through header** or GPIO breakout adapter so I2C pins remain accessible for the BNO086 IMU).
+  - **UART0 Pins:** Pi 5 **Pin 8 (GPIO14 / TXD0)** and **Pin 10 (GPIO15 / RXD0)** → `/dev/ttyAMA0` at **`115200` baud** (requires `dtoverlay=uart0-pi5` in `/boot/firmware/config.txt` and no serial login console in `cmdline.txt`).
+  - **5V Pi Power:** The HAT's onboard 5V buck regulator can power the Raspberry Pi 5 through the 40-pin header (`Pins 2/4` 5V, `Pin 6/9/...` GND). *(Watch `vcgencmd get_throttled` once LiDAR + camera are plugged in; use a separate 5V/5A USB-C PD supply if undervoltage occurs under heavy load.)*
+- **HAT UART Control Switch:** Set the physical switch on the DDSM Driver HAT (A) to the **`ESP32`** position so the Pi 5 communicates with the ESP32 JSON bridge over GPIO UART.
+
+### 2. Wheel Actuators (`Waveshare DDSM Driver HAT (A)` ↔ `4× DDSM115 Hub Motors`)
+Connect each DDSM115 motor to the HAT's **4-ch DDSM115** 4-pin ports (only connect **one motor at a time** when assigning IDs via `{"T":10011,"id":X}`):
+
+| Wheel Position | Assigned Motor ID | URDF Joint Name | HAT Connector |
+| :--- | :---: | :--- | :--- |
+| **Front-Left (FL)** | `1` | `base_front_left_wheel_joint` | DDSM115 Channel 1 (4-pin: GND, RS485-A, RS485-B, Reserved) |
+| **Front-Right (FR)** | `2` | `base_front_right_wheel_joint` | DDSM115 Channel 2 (4-pin: GND, RS485-A, RS485-B, Reserved) |
+| **Rear-Left (RL)** | `3` | `base_rear_left_wheel_joint` | DDSM115 Channel 3 (4-pin: GND, RS485-A, RS485-B, Reserved) |
+| **Rear-Right (RR)** | `4` | `base_rear_right_wheel_joint` | DDSM115 Channel 4 (4-pin: GND, RS485-A, RS485-B, Reserved) |
+
+*(Note: Left and right motors are physically mirrored on the chassis, handled via `sign: 1` / `sign: -1` in `src/motor_control/config/motor_control.yaml`.)*
+
+### 3. 2D LiDAR (`YDLIDAR G4` ↔ `Raspberry Pi 5`)
+- **Connection:** YDLIDAR G4 → YDLIDAR USB-to-Serial adapter board → **Raspberry Pi 5 USB-A port** (USB 2.0 or 3.0).
+- **Linux Device & Baud:** Appears as `/dev/ttyUSB0` (or persistent `/dev/ydlidar` after running `ydlidar_ros2_driver/startup/initenv.sh` udev script) at **`230400` baud**.
+- **URDF Frame:** `lidar_link` (check physical `xyz` and yaw `rpy` in `rover_base.xacro`).
+
+### 4. 9-DOF IMU (`BNO086` ↔ `Raspberry Pi 5` via I2C)
+Because the DDSM Driver HAT sits on the 40-pin header, tap into the pass-through/stacking header pins (or a GPIO splitter) on the Raspberry Pi 5 (`dtparam=i2c_arm=on` in `/boot/firmware/config.txt`):
+
+| BNO086 Pin | Raspberry Pi 5 40-Pin GPIO | Notes |
+| :--- | :--- | :--- |
+| **3V3 / VIN** | **Pin 1** (or Pin 17) — `3.3V` | Use `3.3V` logic power (do not feed 5V unless board specifies) |
+| **GND** | **Pin 6** (or Pin 9 / any GND) | Common Ground |
+| **SDA** | **Pin 3** (`GPIO2 / SDA1`) | Linux bus `/dev/i2c-1` |
+| **SCL** | **Pin 5** (`GPIO3 / SCL1`) | Linux bus `/dev/i2c-1` |
+| **PS0, PS1** | Left open / LOW | Selects **I2C mode** on BNO086 breakout |
+| **ADR / SA0** | Default (`0x4A`) | Confirm address (`0x4A` or `0x4B`) with `i2cdetect -y 1` |
+
+- **URDF Frame:** `imu_link` (align board silkscreen axes with ROS ENU: `+X` forward, `+Y` left, `+Z` up, or set `rpy` in `imu_joint`).
+
+### 5. Camera (`OBSBOT Meet 2` ↔ `Raspberry Pi 5`)
+- **Connection:** OBSBOT Meet 2 USB-C port → USB-C-to-USB-A cable → **Raspberry Pi 5 USB 3.0 (blue) port** (recommended for higher bandwidth/resolutions).
+- **Linux Device:** Standard UVC/V4L2 video device (`/dev/video0`; verify with `v4l2-ctl --list-devices`).
+- **URDF Frame:** `camera_link` → `camera_optical_frame` (`+Z` forward out the lens, `+X` right, `+Y` down).
+
 ---
 
 ## Planned Package Layout (`src/`)
@@ -339,6 +394,8 @@ Top-level master launch package (`ament_cmake`) that starts the entire Yellow Ro
 | **Step 17** | **YAML-Driven Modes Config (`config/modes.yaml`)** | Moved all launch mode defaults and descriptions into `src/rover/config/modes.yaml` as the single source of truth read by both `rover.launch.py` and `scripts/modes`. Updated `CMakeLists.txt`, `package.xml`, `README.md`, and `libraries.md`. |
 | **Step 18** | **Master Launch Guards (`map` & `use_ekf` Safety)** | Updated `src/rover/launch/rover.launch.py` to automatically skip live SLAM when a saved `map` is provided and remap Nav2 `/odometry/filtered` → `/odom` when `use_ekf:=false`. Updated `README.md` and `libraries.md`. |
 | **Step 19** | **`motor_control` Serial Recovery & `/diagnostics`** | Added `DdsmSerialError` + automatic throttled serial reconnection (`reconnect_interval_sec`) and standard `/diagnostics` (`diagnostic_msgs/DiagnosticArray`) telemetry publishing in `motor_control`. Updated `package.xml`, `motor_control.yaml`, unit tests, `README.md`, and `libraries.md`. |
+| **Step 20** | **Added Detailed `Connections` Section to `README.md`** | Documented full hardware wiring, GPIO pinouts, power/switch settings, RS485 motor channels, USB mappings, and BNO086 I2C connections in `README.md`. |
+| **Step 21** | **Documented DDSM115 V-Grip Tire Placement** | Added directional V-tread mounting guidelines under `Hardware Architecture` in `README.md` and updated `libraries.md`. |
 
 ---
 

@@ -247,3 +247,5 @@ rosdep install --from-paths src --ignore-src -r -y
 | **Step 17** | `python3-yaml` | YAML parsing dependency for `src/rover/config/modes.yaml` in `rover.launch.py` and `modes`. |
 | **Step 18** | *No new dependencies* | Added automatic `map`/SLAM guard and Nav2 `/odometry/filtered` → `/odom` fallback remap in `rover.launch.py`. |
 | **Step 19** | `ros-jazzy-diagnostic-msgs` | Standard ROS 2 diagnostics messages (`DiagnosticArray`) for `motor_control` health and serial recovery telemetry. |
+| **Step 20** | *No new dependencies* | Added detailed hardware `Connections` pinout and wiring section to `README.md`. |
+| **Step 21** | *No new dependencies* | Added DDSM115 directional V-grip placement details under `Hardware Architecture` in `README.md`. |
