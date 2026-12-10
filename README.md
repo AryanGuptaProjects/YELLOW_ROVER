@@ -246,7 +246,7 @@ Python (`ament_python`) differential-drive motor driver and odometry package for
 
 - **What It Does:**
   1. **Serial JSON Bridge (`ddsm_hat_driver.py`):**
-     - Connects to `/dev/ttyAMA0` at `115200` baud (Raspberry Pi 5 40-pin GPIO UART) with automatic reconnect recovery (`reconnect_interval_sec`) if a transient serial error occurs mid-run.
+     - Connects to `/dev/ttyAMA0` at `115200` baud (Raspberry Pi 5 40-pin GPIO UART) using deferred port opening (`open_on_init=False`) and automatic reconnect recovery (`reconnect_interval_sec`), so missing or transient serial errors at startup or mid-run retry cleanly instead of crashing the node.
      - On startup, puts all 4 motors into **Speed Loop Mode** (`{"T":10012,"id":X,"mode":2}`) and enables the HAT's **hardware heartbeat watchdog** (`{"T":11001,"time":1000}` ms) so wheels stop automatically if the Pi crashes.
      - Sends target RPMs at `20 Hz` (`{"T":10010,"id":X,"cmd":RPM,"act":3}`), queries/parses JSON telemetry (`{"T":10032,"id":X}`), and commands `0 RPM` on shutdown or `/cmd_vel` timeout (`0.5 s`).
      - Provides `MockDdsmHatClient` when `mock_hardware: true` so the full ROS 2 pipeline (`/cmd_vel` → `/odom` + `/joint_states` + `/diagnostics`) can be tested offline without the HAT.
@@ -342,8 +342,8 @@ Real-time 2D sensor-fusion package (`ament_cmake`) combining **`robot_localizati
   1. **2D SLAM Mapping (`config/slam_params.yaml` + `launch/slam.launch.py`):**
      - Runs `slam_toolbox`'s `online_async_launch.py` on `/scan` (`0.12–16.0 m` YDLIDAR G4) and EKF `odom → base_footprint` to build `/map` (`0.05 m` resolution) and broadcast `map → odom` loop closures.
   2. **Autonomous Navigation (`config/nav2_params.yaml` + `launch/navigation.launch.py`):**
-     - Runs Nav2 (`RegulatedPurePursuitController`, `NavfnPlanner`, `collision_monitor`, `velocity_smoother`, `behavior_server`, and `amcl` when a saved `map` is provided).
-     - Uses Yellow Rover's footprint (`~0.36 × 0.26 m` padded around `0.323 × 0.227 m`), `base_footprint`, `/odometry/filtered`, `/scan`, and `enable_stamped_cmd_vel: false` matching `motor_control.yaml`.
+     - Runs Nav2 (`MPPIController` with `DiffDrive` motion model, `NavfnPlanner`, `collision_monitor`, `velocity_smoother`, `behavior_server`, and `amcl` when a saved `map` is provided).
+     - Uses Yellow Rover's footprint (`~0.36 × 0.26 m` padded around `0.323 × 0.227 m`), `base_footprint`, `/odometry/filtered`, `/scan`, Pi-5-tuned MPPI rollouts (`batch_size: 1000`, `time_steps: 40`, `model_dt: 0.05`), and `enable_stamped_cmd_vel: false` consistently across `controller_server`, `behavior_server`, `velocity_smoother`, and `collision_monitor` to match `motor_control.yaml`.
   3. **Map Storage (`maps/`):**
      - Dedicated folder inside the package for saving mapped floorplans (`<name>.yaml` + `<name>.pgm`).
 - **ROS 2 Interfaces:**
@@ -396,6 +396,8 @@ Top-level master launch package (`ament_cmake`) that starts the entire Yellow Ro
 | **Step 19** | **`motor_control` Serial Recovery & `/diagnostics`** | Added `DdsmSerialError` + automatic throttled serial reconnection (`reconnect_interval_sec`) and standard `/diagnostics` (`diagnostic_msgs/DiagnosticArray`) telemetry publishing in `motor_control`. Updated `package.xml`, `motor_control.yaml`, unit tests, `README.md`, and `libraries.md`. |
 | **Step 20** | **Added Detailed `Connections` Section to `README.md`** | Documented full hardware wiring, GPIO pinouts, power/switch settings, RS485 motor channels, USB mappings, and BNO086 I2C connections in `README.md`. |
 | **Step 21** | **Documented DDSM115 V-Grip Tire Placement** | Added directional V-tread mounting guidelines under `Hardware Architecture` in `README.md` and updated `libraries.md`. |
+| **Step 22** | **Fixed Serial Startup Retry & Nav2 `collision_monitor` Command Type** | Added `open_on_init=False` in `SerialDdsmHatClient` and moved initial port open inside the `try/except DdsmSerialError` reconnect guard in `motor_control_node.py` (with unit test coverage), and added `enable_stamped_cmd_vel: false` to `collision_monitor` in `src/rover_navigation/config/nav2_params.yaml`. Updated `README.md` and `libraries.md`. |
+| **Step 23** | **Switched Nav2 Controller to MPPI (`DiffDrive`)** | Replaced `RegulatedPurePursuitController` with `nav2_mppi_controller::MPPIController` (`DiffDrive` motion model, `batch_size: 1000`, `time_steps: 40`, `model_dt: 0.05`, velocity/accel bounds matched to `velocity_smoother`, and footprint-aware `CostCritic`) in `src/rover_navigation/config/nav2_params.yaml`. Updated `README.md` and `libraries.md`. |
 
 ---
 

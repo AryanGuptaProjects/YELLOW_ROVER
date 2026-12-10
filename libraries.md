@@ -249,3 +249,5 @@ rosdep install --from-paths src --ignore-src -r -y
 | **Step 19** | `ros-jazzy-diagnostic-msgs` | Standard ROS 2 diagnostics messages (`DiagnosticArray`) for `motor_control` health and serial recovery telemetry. |
 | **Step 20** | *No new dependencies* | Added detailed hardware `Connections` pinout and wiring section to `README.md`. |
 | **Step 21** | *No new dependencies* | Added DDSM115 directional V-grip placement details under `Hardware Architecture` in `README.md`. |
+| **Step 22** | *No new dependencies* | Fixed `motor_control` deferred serial startup retry and aligned `collision_monitor` `enable_stamped_cmd_vel: false` in `nav2_params.yaml`. |
+| **Step 23** | *No new dependencies (`nav2_mppi_controller` ships with `ros-jazzy-navigation2`)* | Configured `nav2_mppi_controller::MPPIController` (`DiffDrive`) in `src/rover_navigation/config/nav2_params.yaml`. |

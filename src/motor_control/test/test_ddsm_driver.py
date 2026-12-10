@@ -55,6 +55,19 @@ class TestDdsmDriver(unittest.TestCase):
         with self.assertRaises((DdsmSerialError, RuntimeError)):
             SerialDdsmHatClient(port='/dev/nonexistent_ddsm_port', baudrate=115200, timeout=0.03)
 
+    def test_serial_deferred_open_allows_reconnect_retry(self) -> None:
+        try:
+            client = SerialDdsmHatClient(
+                port='/dev/nonexistent_ddsm_port',
+                baudrate=115200,
+                timeout=0.03,
+                open_on_init=False,
+            )
+        except RuntimeError:
+            self.skipTest('pyserial is not installed in this environment')
+        with self.assertRaises(DdsmSerialError):
+            client.reconnect()
+
 
 if __name__ == '__main__':
     unittest.main()

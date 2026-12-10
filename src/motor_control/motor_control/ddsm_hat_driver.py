@@ -96,7 +96,13 @@ class DdsmHatClient(Protocol):
 class SerialDdsmHatClient:
     """Thread-safe UART/serial JSON client for the Waveshare DDSM Driver HAT (A)."""
 
-    def __init__(self, port: str, baudrate: int, timeout: float) -> None:
+    def __init__(
+        self,
+        port: str,
+        baudrate: int,
+        timeout: float,
+        open_on_init: bool = True,
+    ) -> None:
         if serial is None:
             raise RuntimeError(
                 'pyserial is not installed. Run: sudo apt install -y python3-serial'
@@ -106,7 +112,8 @@ class SerialDdsmHatClient:
         self._timeout = timeout
         self._lock = threading.Lock()
         self._ser = None
-        self._open_port()
+        if open_on_init:
+            self._open_port()
 
     def _open_port(self) -> None:
         serial_exc = getattr(serial, 'SerialException', OSError)

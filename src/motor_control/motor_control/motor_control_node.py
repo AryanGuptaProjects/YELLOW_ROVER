@@ -132,10 +132,16 @@ class MotorControlNode(Node):
         self._driver: DdsmHatClient = (
             MockDdsmHatClient()
             if mock_hardware
-            else SerialDdsmHatClient(port=port, baudrate=baudrate, timeout=serial_timeout)
+            else SerialDdsmHatClient(
+                port=port,
+                baudrate=baudrate,
+                timeout=serial_timeout,
+                open_on_init=False,
+            )
         )
         self._serial_connected = False
         try:
+            self._driver.reconnect()
             self._driver.initialize(self._motor_ids, heartbeat_ms=self._heartbeat_ms)
             self._serial_connected = True
         except DdsmSerialError as exc:
