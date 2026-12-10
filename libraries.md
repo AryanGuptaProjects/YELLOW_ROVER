@@ -251,3 +251,4 @@ rosdep install --from-paths src --ignore-src -r -y
 | **Step 21** | *No new dependencies* | Added DDSM115 directional V-grip placement details under `Hardware Architecture` in `README.md`. |
 | **Step 22** | *No new dependencies* | Fixed `motor_control` deferred serial startup retry and aligned `collision_monitor` `enable_stamped_cmd_vel: false` in `nav2_params.yaml`. |
 | **Step 23** | *No new dependencies (`nav2_mppi_controller` ships with `ros-jazzy-navigation2`)* | Configured `nav2_mppi_controller::MPPIController` (`DiffDrive`) in `src/rover_navigation/config/nav2_params.yaml`. |
+| **Step 24** | *No new dependencies* | Extended `rover_setup_checklist.txt` with Steps 9–12 for end-to-end Pi 5 driver setup, calibration updates, subsystem bring-up, SLAM, and Nav2. |

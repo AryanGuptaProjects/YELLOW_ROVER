@@ -398,6 +398,7 @@ Top-level master launch package (`ament_cmake`) that starts the entire Yellow Ro
 | **Step 21** | **Documented DDSM115 V-Grip Tire Placement** | Added directional V-tread mounting guidelines under `Hardware Architecture` in `README.md` and updated `libraries.md`. |
 | **Step 22** | **Fixed Serial Startup Retry & Nav2 `collision_monitor` Command Type** | Added `open_on_init=False` in `SerialDdsmHatClient` and moved initial port open inside the `try/except DdsmSerialError` reconnect guard in `motor_control_node.py` (with unit test coverage), and added `enable_stamped_cmd_vel: false` to `collision_monitor` in `src/rover_navigation/config/nav2_params.yaml`. Updated `README.md` and `libraries.md`. |
 | **Step 23** | **Switched Nav2 Controller to MPPI (`DiffDrive`)** | Replaced `RegulatedPurePursuitController` with `nav2_mppi_controller::MPPIController` (`DiffDrive` motion model, `batch_size: 1000`, `time_steps: 40`, `model_dt: 0.05`, velocity/accel bounds matched to `velocity_smoother`, and footprint-aware `CostCritic`) in `src/rover_navigation/config/nav2_params.yaml`. Updated `README.md` and `libraries.md`. |
+| **Step 24** | **Completed End-to-End `rover_setup_checklist.txt`** | Extended `rover_setup_checklist.txt` with **Steps 9–12** covering Pi source-driver cloning (`ydlidar_ros2_driver`, `bno08x_driver`), config & URDF measurement updates, ordered subsystem verification, SLAM map saving, and autonomous MPPI launch. Updated `README.md` and `libraries.md`. |
 
 ---
 

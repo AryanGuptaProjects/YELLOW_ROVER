@@ -180,7 +180,87 @@ them so we can configure motor_control + URDF):
      Note the primary video node (e.g., /dev/video0) and supported formats:
        v4l2-ctl -d /dev/video0 --list-formats-ext
 
-================================================================================
-Once Steps 1–7 are verified, share your measurements from Step 7 and we will
-build & test the `motor_control` ROS 2 package!
+
+[STEP 9] CLONE PI SENSOR DRIVERS & BUILD THE WORKSPACE ON PI 5
+--------------------------------------------------------------------------------
+  1. Clone and install the two Pi-side source drivers (see libraries.md
+     Sections 4.2 & 4.3):
+       - Build & install YDLidar-SDK (CMake), clone Jazzy-compatible
+         ydlidar_ros2_driver into ~/YELLOW_ROVER/src/, and run
+         startup/initenv.sh so /dev/ydlidar exists.
+       - Clone https://github.com/bnbhat/bno08x-ros2-driver.git into
+         ~/YELLOW_ROVER/src/.
+  2. Verify hardware driver configs match the real hardware:
+       - src/imu_control/config/imu_control.yaml & launch/imu_control.launch.py:
+         confirm node/executable name, topics (imu, magnetic_field), I2C bus
+         (/dev/i2c-1), and address (0x4A vs 0x4B) match cloned bno08x_driver.
+       - src/camera_control/config/camera_control.yaml:
+         update video_device if OBSBOT Meet 2 enumerates on another /dev/video*.
+  3. Install dependencies, build, and source:
+       cd ~/YELLOW_ROVER
+       source /opt/ros/jazzy/setup.bash
+       rosdep install --from-paths src --ignore-src -r -y
+       colcon build --symlink-install
+       source install/setup.bash
+
+
+[STEP 10] WRITE REAL MEASUREMENTS & MOUNT POSITIONS INTO REPO CONFIGS
+--------------------------------------------------------------------------------
+Update the prefilled placeholders from Step 7 across these files:
+
+  1. src/motor_control/config/motor_control.yaml
+       - wheel_radius, track_width, max_rpm
+       - front_left_sign, front_right_sign, rear_left_sign, rear_right_sign
+         (+1 or -1 so positive RPM drives forward)
+  2. src/rover_description/urdf/rover_base.xacro
+       - base_length, base_width, base_height, wheel_radius, wheel_length
+       - lidar_joint, imu_joint, camera_joint xyz position and rpy orientation
+         (CRITICAL: verify LiDAR forward angle and IMU ENU axes!)
+  3. src/rover_navigation/config/nav2_params.yaml
+       - local_costmap & global_costmap footprint polygon if outer size changed
+       - FollowPath (MPPIController): keep batch_size=1000 or lower to 600-800
+         if Pi 5 CPU saturates while running SLAM + camera + Nav2 together.
+  4. Rebuild & re-source after URDF changes:
+       colcon build --symlink-install && source install/setup.bash
+
+
+[STEP 11] SUBSYSTEM-BY-SUBSYSTEM ON-ROVER VERIFICATION ORDER
+--------------------------------------------------------------------------------
+Set matching ROS_DOMAIN_ID (e.g., export ROS_DOMAIN_ID=0) on both Pi 5 and
+laptop for RViz2 / teleop inspection. Test in this order:
+
+  1. Motors (WHEELS LIFTED OFF GROUND first!):
+       ros2 launch motor_control motor_control.launch.py
+       # In laptop terminal:
+       ros2 run teleop_twist_keyboard teleop_twist_keyboard
+     Confirm forward key spins all 4 wheels forward and turn-left spins CCW.
+  2. 2D LiDAR:
+       ros2 launch lidar_control lidar_control.launch.py
+     Check `/scan` in RViz2 (LaserScan Reliability: Best Effort) and confirm a
+     wall in front appears in front of the URDF (adjust reversion or lidar_joint
+     yaw if rotated 180 deg).
+  3. BNO086 IMU:
+       ros2 launch imu_control imu_control.launch.py
+     Rotate rover CCW and verify yaw in `/imu/data` increases smoothly.
+  4. OBSBOT Camera:
+       ros2 launch camera_control camera_control.launch.py
+     Check `/camera/image_raw` in rqt_image_view or RViz2.
+  5. Fused Localization (EKF + RF2O + All Sensors, no SLAM/Nav2 yet):
+       ros2 launch rover rover.launch.py use_slam:=false use_nav:=false
+     Drive slowly on the floor and verify `/odometry/filtered` in RViz2
+     (Fixed Frame: odom).
+
+
+[STEP 12] 2D SLAM MAPPING & AUTONOMOUS MPPI NAVIGATION
+--------------------------------------------------------------------------------
+  1. Build and save a 2D map:
+       ros2 launch rover rover.launch.py use_nav:=false
+       # Drive manually around the area, then save map:
+       ros2 run nav2_map_server map_saver_cli -f ~/YELLOW_ROVER/src/rover_navigation/maps/my_map
+  2. Run autonomous navigation on the saved map (MPPI Controller):
+       ros2 launch rover rover.launch.py use_slam:=false map:=$PWD/src/rover_navigation/maps/my_map.yaml
+  3. Or run live SLAM + autonomous MPPI navigation together:
+       ros2 launch rover rover.launch.py
+     (Run `modes` anytime to view/verify all flags from src/rover/config/modes.yaml.)
+
 ================================================================================
